@@ -43,7 +43,7 @@ MUJOCO_GL=egl python scripts/play.py --algo ppo --model [path_to_parameter] --ta
 ![ppo_result.gif](docs/hoop_ppo.gif)
 ## 직접 토크 제어와 동작 효율 (PPO)
 
-기존 위치 제어 실험과 별도로, 두 관절의 **토크 + 공 방출 시점**을 학습하는 환경을 추가했습니다. 성공은 림 안쪽 진입 후 공 전체가 림 아래로 통과하는 경우입니다. 골대 거리·높이를 변경하고 성공률, 완료 시간, 누적 토크 제곱, 절대 기계적 일량을 함께 평가합니다.
+기존 위치 제어 실험과 별도로, 두 관절의 **토크 + 공 방출 시점**을 학습하는 환경을 추가했습니다. 방출된 공의 중심이 림 안쪽 개구부를 위에서 아래로 가로지르면 성공으로 판정합니다. 골대 거리·높이를 변경하고 성공률, 완료 시간, 누적 토크 제곱, 절대 기계적 일량을 함께 평가합니다.
 
 ```bash
 python scripts/torque_experiment.py train --preset efficient --out runs/torque_seed42 --seed 42

@@ -1,4 +1,4 @@
-"""Direct torque + learned release, with whole-ball scoring and SI cost metrics."""
+"""Direct torque + learned release, with rim-plane scoring and SI cost metrics."""
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,7 +18,7 @@ class TorqueConfig:
     target_x_range: tuple | None = None
     target_z_range: tuple | None = None
     torque_limits: tuple = (8.0, 5.0)  # N m; simulation settings, not hardware ratings
-    success_margin: float = 0.005
+    success_margin: float = 0.0  # Accepted for older run configs.
     success_reward: float = 10.0
     failure_penalty: float = 5.0
     distance_weight: float = 0.4
@@ -61,38 +61,24 @@ class TorqueConfig:
 
 
 class HoopPassage:
-    """Conservative inner cylinder through the polygonal rim; no entry, no score.
+    """Detect a downward crossing inside the rim opening."""
 
-    Segments are checked at every physics step. A downward center crossing arms
-    the detector. Lateral escape or upward recrossing disarms it. Completion is
-    only when the ball's top clears the bottom of the rim plus a safety margin.
-    """
-    def __init__(self, clearance, exit_depth):
+    _angles = np.arange(12) * (np.pi / 6)
+    edge_normals = np.column_stack((np.cos(_angles + np.pi / 12),
+                                    np.sin(_angles + np.pi / 12)))
+
+    def __init__(self, clearance):
         self.clearance = clearance
-        self.exit_depth = exit_depth
         self.entered = False
 
     def update(self, prev, curr, center):
         prev, curr = np.asarray(prev) - center, np.asarray(curr) - center
-        dz = curr[2] - prev[2]
-        start = prev
-        if not self.entered:
-            if not (prev[2] >= 0 > curr[2]):
-                return False
-            start = prev + (-prev[2] / dz) * (curr - prev)
-            if np.linalg.norm(start[:2]) > self.clearance:
-                return False
-            self.entered = True
-        if curr[2] >= 0:
-            self.entered = False
+        if not (prev[2] > 0 >= curr[2]):
             return False
-        complete = dz < 0 and prev[2] >= -self.exit_depth >= curr[2]
-        end = (prev + ((-self.exit_depth - prev[2]) / dz) * (curr - prev)
-               if complete else curr)
-        if max(np.linalg.norm(start[:2]), np.linalg.norm(end[:2])) > self.clearance:
-            self.entered = False
-            return False
-        return bool(complete)
+        fraction = prev[2] / (prev[2] - curr[2])
+        crossing = prev[:2] + fraction * (curr[:2] - prev[:2])
+        self.entered = bool(np.all(self.edge_normals @ crossing <= self.clearance))
+        return self.entered
 
 
 class BasketballTorqueEnv(BasketballThrowEnv):
@@ -118,15 +104,12 @@ class BasketballTorqueEnv(BasketballThrowEnv):
         rim_geom = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, 'rim_00')
         self.ball_radius = float(self.model.geom_size[self.ball_geom, 0])
         self.rim_radius = float(self.model.geom_size[rim_geom, 0])
-        # 12 chord segments, not a perfect circle. Their apothem bounds the opening.
-        self.clearance = .16 * np.cos(np.pi / 12) - self.rim_radius - self.ball_radius - cfg.success_margin
-        if self.clearance <= 0:
-            raise ValueError('success_margin leaves no usable hoop aperture')
-        self.exit_depth = self.ball_radius + self.rim_radius + cfg.success_margin
+        # The rim opening is the dodecagon inset by the tube radius.
+        self.clearance = .16 * np.cos(np.pi / 12) - self.rim_radius
         self.action_space = spaces.Box(-1., 1., (3,), dtype=np.float32)
         self.observation_space = spaces.Box(-np.inf, np.inf, (16,), dtype=np.float32)
         self._done = True
-        self.passage = HoopPassage(self.clearance, self.exit_depth)
+        self.passage = HoopPassage(self.clearance)
         self.physics_steps = 0
         self.release_time = None
         self.success_time = None
@@ -150,7 +133,7 @@ class BasketballTorqueEnv(BasketballThrowEnv):
                 if bounds is not None:
                     target[index] = self.np_random.uniform(*bounds)
         self.target = target
-        self.passage = HoopPassage(self.clearance, self.exit_depth)
+        self.passage = HoopPassage(self.clearance)
         # Reuse joint placement, then match the torque model's weld transform.
         # Its offset includes a gap so release cannot inject overlap energy.
         super().reset(seed=None)

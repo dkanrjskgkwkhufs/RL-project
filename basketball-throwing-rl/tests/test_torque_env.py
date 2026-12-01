@@ -46,15 +46,11 @@ def test_hold_timeout_is_failure_not_free_zero_reward():
         env.step([0, 0, 1])
 
 
-def test_whole_ball_passage_not_only_center():
-    detector = HoopPassage(clearance=.09, exit_depth=.062)
+def test_passage_scores_when_center_reaches_plane():
+    detector = HoopPassage(clearance=.09)
     center = np.array([1.25, 0, .9])
-    def point(z, x=0):
-        return center + [x, 0, z]
-    assert not detector.update(point(.1), point(-.01), center)
+    assert detector.update(center + [0, 0, .01], center, center)
     assert detector.entered
-    assert not detector.update(point(-.01), point(-.04), center)
-    assert detector.update(point(-.04), point(-.07), center)
 
 
 @pytest.mark.parametrize('start,end', [
@@ -63,18 +59,26 @@ def test_whole_ball_passage_not_only_center():
     ([1.5, 0, 1.0], [1.5, 0, .7]),   # Outside aperture.
 ])
 def test_invalid_passages(start, end):
-    detector = HoopPassage(.09, .062)
+    detector = HoopPassage(.09)
     assert not detector.update(np.array(start), np.array(end), np.array([1.25, 0, .9]))
 
 
-def test_fast_crossing_and_lateral_escape():
+def test_fast_crossing_uses_interpolated_position():
     center = np.array([0., 0., 1.])
-    detector = HoopPassage(.09, .062)
-    assert detector.update(np.array([0., 0., 1.2]), np.array([0., 0., .8]), center)
-    detector = HoopPassage(.09, .062)
-    assert not detector.update(np.array([0., 0., 1.1]), np.array([0., 0., .99]), center)
-    assert not detector.update(np.array([0., 0., .99]), np.array([.2, 0., .9]), center)
+    detector = HoopPassage(.09)
+    assert detector.update([-.2, 0., 1.25], [.2, 0., .75], center)
+    detector = HoopPassage(.09)
+    assert not detector.update([.25, 0., 1.25], [0., 0., .75], center)
     assert not detector.entered
+
+
+def test_scoring_plane_includes_opening_corners():
+    env = BasketballTorqueEnv(TorqueConfig(success_margin=.005))
+    assert env.clearance == pytest.approx(.16 * np.cos(np.pi / 12) - .012)
+    corner = env.target + [.146, 0, 0]
+    assert env.passage.update(corner + [0, 0, .01], corner, env.target)
+    outside = env.target + [.15, 0, 0]
+    assert not env.passage.update(outside + [0, 0, .01], outside, env.target)
 
 
 def test_seeded_targets_and_override_move_collision_geometry():
@@ -115,11 +119,10 @@ def test_env_contract_and_finite_rollouts():
         assert term or trunc
 
 
-def test_real_physics_drop_requires_whole_ball_clearance():
+def test_real_physics_drop_scores_at_rim_plane():
     env = BasketballTorqueEnv()
     env.reset()
-    env.released = True
-    env.data.eq_active[env.weld_id] = 0
+    env.step([0, 0, 1])
     env.data.qpos[env.ball_qadr:env.ball_qadr+3] = env.target + [0, 0, .10]
     env.data.qvel[env.ball_vadr:env.ball_vadr+6] = [0, 0, -1, 0, 0, 0]
     mujoco.mj_forward(env.model, env.data)
@@ -128,7 +131,8 @@ def test_real_physics_drop_requires_whole_ball_clearance():
         if term or trunc:
             break
     assert info['is_success']
-    assert env._ball_position()[2] + env.ball_radius < env.target[2] - env.rim_radius
+    assert env.target[2] - env.ball_radius / 2 < env._ball_position()[2]
+    assert env._ball_position()[2] <= env.target[2]
     assert info['success_time_s'] > 0
 
 
@@ -164,7 +168,7 @@ def test_cost_weights_change_reward_not_dynamics_or_metrics():
     {'control_dt': .0001}, {'control_dt': .003}, {'episode_time': 0},
     {'torque_limits': (0, 1)}, {'time_weight': -1}, {'target': (1, 1, 1)},
     {'target_x_range': (2, 1)}, {'target_z_range': (.1, 1)},
-    {'success_margin': .2}, {'effort_weight': float('nan')},
+    {'success_margin': -.2}, {'effort_weight': float('nan')},
 ])
 def test_invalid_config_is_rejected(kwargs):
     with pytest.raises(ValueError):

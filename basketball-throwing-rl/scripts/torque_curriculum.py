@@ -1,8 +1,9 @@
 """Hoop-size curriculum study. Everything else (PPO settings, rewards, seeds, budget,
 evaluation on the real hoop and the same 300 targets) matches the original study.
 
-Train opening starts at --hoop-start x the real size and shrinks linearly to 1.0 at
---anneal-steps, then stays real size. Evaluation always uses the real hoop.
+Train opening starts at --hoop-start x the real size and shrinks to 1.0 at --anneal-steps
+(--schedule geometric: constant ratio per step, default; linear: constant amount per step),
+then stays real size. Evaluation always uses the real hoop.
 
 Sweep (from basketball-throwing-rl):
   python scripts/torque_curriculum.py sweep --out runs/curr --scales 1 --seeds 42 43 44 45 46 47 --workers 4
@@ -39,14 +40,17 @@ def train(args):
     from envs.basketball_curriculum_env import CurriculumTorqueEnv
 
     class HoopCurriculum(BaseCallback):
-        def __init__(self, env, start, anneal_steps):
+        def __init__(self, env, start, anneal_steps, schedule):
             super().__init__()
             self.env, self.start, self.anneal_steps = env, start, anneal_steps
+            self.schedule = schedule
 
         def scale(self):
             if self.start <= 1. or self.anneal_steps <= 0:
                 return 1.
             fraction = min(1., self.model.num_timesteps / self.anneal_steps)
+            if self.schedule == 'geometric':
+                return self.start ** (1. - fraction)
             return self.start + (1. - self.start) * fraction
 
         def _on_training_start(self):
@@ -79,7 +83,8 @@ def train(args):
                                 text=True, capture_output=True, check=False)
         metadata = {'preset': 'time', 'seed': args.seed,
                     'requested_timesteps': args.timesteps, 'environment': asdict(cfg),
-                    'curriculum': {'type': 'hoop_scale_linear', 'hoop_start': args.hoop_start,
+                    'curriculum': {'type': 'hoop_scale', 'schedule': args.schedule,
+                                   'hoop_start': args.hoop_start,
                                    'anneal_steps': args.anneal_steps, 'final_scale': 1.0},
                     'ppo': {'n_steps': 1024, 'batch_size': 256,
                             'learning_rate': 3e-4, 'gamma': .99, 'gae_lambda': .95,
@@ -107,7 +112,7 @@ def train(args):
         callbacks = CallbackList([
             CheckpointCallback(save_freq=50_000, save_path=str(args.out / 'checkpoints'),
                                name_prefix='torque_ppo', save_vecnormalize=True),
-            HoopCurriculum(base_env, args.hoop_start, args.anneal_steps)])
+            HoopCurriculum(base_env, args.hoop_start, args.anneal_steps, args.schedule)])
         model.learn(total_timesteps=args.timesteps, callback=callbacks)
         model.save(args.out / 'final_model')
         vec.save(args.out / 'vecnormalize.pkl')
@@ -130,7 +135,8 @@ def run_one(out, protocol, condition, seed):
                         '--seed', str(seed), '--timesteps', str(protocol['requested_timesteps']),
                         '--effort-weight', str(torque), '--work-weight', str(work),
                         '--hoop-start', str(cur['hoop_start']),
-                        '--anneal-steps', str(cur['anneal_steps'])],
+                        '--anneal-steps', str(cur['anneal_steps']),
+                        '--schedule', cur['schedule']],
                        env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
         cfg = json.loads((run / 'config.json').read_text())
         validate_initializations([cfg])
@@ -153,7 +159,8 @@ def run_level(out, scale, args):
         'none': [0., 0.], 'torque': [BASE_TORQUE * scale, 0.],
         'work': [0., BASE_WORK * scale], 'both': [BASE_TORQUE * scale, BASE_WORK * scale]}
     protocol['weight_scale'] = scale
-    protocol['curriculum'] = {'type': 'hoop_scale_linear', 'hoop_start': args.hoop_start,
+    protocol['curriculum'] = {'type': 'hoop_scale', 'schedule': args.schedule,
+                              'hoop_start': args.hoop_start,
                               'anneal_steps': args.anneal_steps, 'final_scale': 1.0}
     out.mkdir(parents=True, exist_ok=False)
     (out / 'protocol.json').write_text(json.dumps(protocol, indent=2) + '\n')
@@ -193,6 +200,7 @@ def main():
     t.add_argument('--work-weight', type=float, default=0.)
     t.add_argument('--hoop-start', type=float, default=3.0)
     t.add_argument('--anneal-steps', type=int, default=600_000)
+    t.add_argument('--schedule', choices=('geometric', 'linear'), default='geometric')
     s = commands.add_parser('sweep')
     s.add_argument('--out', type=Path, required=True)
     s.add_argument('--scales', type=float, nargs='+', default=[1.0])
@@ -201,6 +209,7 @@ def main():
     s.add_argument('--workers', type=int, default=4)
     s.add_argument('--hoop-start', type=float, default=3.0)
     s.add_argument('--anneal-steps', type=int, default=600_000)
+    s.add_argument('--schedule', choices=('geometric', 'linear'), default='geometric')
     args = parser.parse_args()
     if args.command == 'train':
         train(args)

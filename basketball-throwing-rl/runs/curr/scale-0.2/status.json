@@ -1,0 +1,170 @@
+[
+  {
+    "name": "both-seed42",
+    "condition": "both",
+    "seed": 42,
+    "wall_time_s": 4147.71800000011,
+    "status": "complete"
+  },
+  {
+    "name": "none-seed42",
+    "condition": "none",
+    "seed": 42,
+    "wall_time_s": 4153.71800000011,
+    "status": "complete"
+  },
+  {
+    "name": "torque-seed42",
+    "condition": "torque",
+    "seed": 42,
+    "wall_time_s": 4159.3279999999795,
+    "status": "complete"
+  },
+  {
+    "name": "work-seed42",
+    "condition": "work",
+    "seed": 42,
+    "wall_time_s": 4364.625,
+    "status": "complete"
+  },
+  {
+    "name": "torque-seed43",
+    "condition": "torque",
+    "seed": 43,
+    "wall_time_s": 3881.343999999808,
+    "status": "complete"
+  },
+  {
+    "name": "work-seed43",
+    "condition": "work",
+    "seed": 43,
+    "wall_time_s": 3901.46800000011,
+    "status": "complete"
+  },
+  {
+    "name": "none-seed43",
+    "condition": "none",
+    "seed": 43,
+    "wall_time_s": 3920.8279999999795,
+    "status": "complete"
+  },
+  {
+    "name": "both-seed43",
+    "condition": "both",
+    "seed": 43,
+    "wall_time_s": 4125.186999999918,
+    "status": "complete"
+  },
+  {
+    "name": "none-seed44",
+    "condition": "none",
+    "seed": 44,
+    "wall_time_s": 3977.531000000192,
+    "status": "complete"
+  },
+  {
+    "name": "work-seed44",
+    "condition": "work",
+    "seed": 44,
+    "wall_time_s": 4003.2659999998286,
+    "status": "complete"
+  },
+  {
+    "name": "torque-seed44",
+    "condition": "torque",
+    "seed": 44,
+    "wall_time_s": 4052.15699999989,
+    "status": "complete"
+  },
+  {
+    "name": "both-seed44",
+    "condition": "both",
+    "seed": 44,
+    "wall_time_s": 3966.7660000000615,
+    "status": "complete"
+  },
+  {
+    "name": "torque-seed45",
+    "condition": "torque",
+    "seed": 45,
+    "wall_time_s": 4043.7340000001714,
+    "status": "complete"
+  },
+  {
+    "name": "work-seed45",
+    "condition": "work",
+    "seed": 45,
+    "wall_time_s": 4069.59300000011,
+    "status": "complete"
+  },
+  {
+    "name": "none-seed45",
+    "condition": "none",
+    "seed": 45,
+    "wall_time_s": 4405.15699999989,
+    "status": "complete"
+  },
+  {
+    "name": "both-seed45",
+    "condition": "both",
+    "seed": 45,
+    "wall_time_s": 4209.09300000011,
+    "status": "complete"
+  },
+  {
+    "name": "none-seed46",
+    "condition": "none",
+    "seed": 46,
+    "wall_time_s": 4148.593999999808,
+    "status": "complete"
+  },
+  {
+    "name": "torque-seed46",
+    "condition": "torque",
+    "seed": 46,
+    "wall_time_s": 4103.218999999808,
+    "status": "complete"
+  },
+  {
+    "name": "work-seed46",
+    "condition": "work",
+    "seed": 46,
+    "wall_time_s": 4154.311999999918,
+    "status": "complete"
+  },
+  {
+    "name": "both-seed46",
+    "condition": "both",
+    "seed": 46,
+    "wall_time_s": 4403.1720000000205,
+    "status": "complete"
+  },
+  {
+    "name": "none-seed47",
+    "condition": "none",
+    "seed": 47,
+    "wall_time_s": 4570.7660000000615,
+    "status": "complete"
+  },
+  {
+    "name": "work-seed47",
+    "condition": "work",
+    "seed": 47,
+    "wall_time_s": 4286.563000000082,
+    "status": "complete"
+  },
+  {
+    "name": "torque-seed47",
+    "condition": "torque",
+    "seed": 47,
+    "wall_time_s": 4593.578000000212,
+    "status": "complete"
+  },
+  {
+    "name": "both-seed47",
+    "condition": "both",
+    "seed": 47,
+    "wall_time_s": 4176.23499999987,
+    "status": "complete"
+  }
+]

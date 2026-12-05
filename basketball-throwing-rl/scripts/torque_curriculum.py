@@ -175,6 +175,9 @@ def run_level(out, scale, args):
         'none': [0., 0.], 'torque': [BASE_TORQUE * scale, 0.],
         'work': [0., BASE_WORK * scale], 'both': [BASE_TORQUE * scale, BASE_WORK * scale]}
     protocol['weight_scale'] = scale
+    if args.conditions:
+        protocol['conditions'] = {k: v for k, v in protocol['conditions'].items()
+                                  if k in args.conditions}
     protocol['curriculum'] = {'type': 'hoop_scale', 'schedule': args.schedule,
                               'hoop_start': args.hoop_start,
                               'anneal_steps': args.anneal_steps, 'final_scale': 1.0}
@@ -228,6 +231,8 @@ def main():
     s.add_argument('--timesteps', type=int, default=1_000_000)
     s.add_argument('--seeds', type=int, nargs='+', default=[42, 43, 44, 45, 46, 47])
     s.add_argument('--workers', type=int, default=4)
+    s.add_argument('--conditions', nargs='+', choices=('none', 'torque', 'work', 'both'), default=None,
+                   help='Run only these conditions (e.g. --conditions none for method search)')
     s.add_argument('--hoop-start', type=float, default=3.0)
     s.add_argument('--anneal-steps', type=int, default=600_000)
     s.add_argument('--schedule', choices=('geometric', 'linear'), default='geometric')

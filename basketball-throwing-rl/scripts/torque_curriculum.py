@@ -22,6 +22,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -199,10 +200,33 @@ def run_level(out, scale, args):
                                   'shoulder_time': args.shoulder_time}
     out.mkdir(parents=True, exist_ok=False)
     (out / 'protocol.json').write_text(json.dumps(protocol, indent=2) + '\n')
-    done = []
+    done, reused = [], set()
+    if args.reuse_from:
+        # Copy finished runs whose condition weights and every training setting are identical.
+        src = args.reuse_from
+        source = json.loads((src / 'protocol.json').read_text())
+        for key in ('requested_timesteps', 'seeds', 'checkpoint_steps', 'targets_xz',
+                    'curriculum', 'reward_shaping', 'evaluation_seed'):
+            if source.get(key) != protocol.get(key):
+                raise ValueError(f'--reuse-from protocol differs in {key}')
+        finished = {(r['condition'], r['seed']): r for r in
+                    json.loads((src / 'status.json').read_text()) if r['status'] == 'complete'}
+        for condition, weights in protocol['conditions'].items():
+            if source['conditions'].get(condition) != weights:
+                continue
+            for seed in args.seeds:
+                if (condition, seed) not in finished:
+                    continue
+                for path in src.glob(f'{condition}-seed{seed}*'):
+                    target = out / path.name
+                    shutil.copytree(path, target) if path.is_dir() else shutil.copy2(path, target)
+                done.append({**finished[(condition, seed)], 'reused_from': str(src)})
+                reused.add((condition, seed))
+        (out / 'status.json').write_text(json.dumps(done, indent=2) + '\n')
+        print(f'[curriculum scale {scale}] reused {len(reused)} finished runs from {src}', flush=True)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         jobs = {pool.submit(run_one, out, protocol, c, s): (c, s)
-                for s in args.seeds for c in protocol['conditions']}
+                for s in args.seeds for c in protocol['conditions'] if (c, s) not in reused}
         for job in as_completed(jobs):
             c, s = jobs[job]
             try:
@@ -248,6 +272,8 @@ def main():
     s.add_argument('--timesteps', type=int, default=1_000_000)
     s.add_argument('--seeds', type=int, nargs='+', default=[42, 43, 44, 45, 46, 47])
     s.add_argument('--workers', type=int, default=4)
+    s.add_argument('--reuse-from', type=Path, default=None,
+                   help='Level folder whose identical finished runs (e.g. none) are copied, not retrained')
     s.add_argument('--conditions', nargs='+', choices=('none', 'torque', 'work', 'both'), default=None,
                    help='Run only these conditions (e.g. --conditions none for method search)')
     s.add_argument('--hoop-start', type=float, default=3.0)

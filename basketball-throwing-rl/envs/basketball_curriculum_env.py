@@ -9,6 +9,11 @@ touch_time seconds. After release only gravity acts on the ball until something 
 a horizontal speed or an upward speed above touch_speed (m/s) means the arm hit it (or carried it
 at release). Successful policies release at t=0 and then strike the dropped ball with the arm tip.
 Training only; evaluation never uses the bonus.
+
+shoulder_penalty (default 0 = off): during the first shoulder_time seconds, every control step
+subtracts shoulder_penalty * max(0, q_shoulder - shoulder_limit) * control_dt. It keeps the
+shoulder from swinging forward ("falling over") before the forearm can scoop the dropped ball;
+failing policies reach q1 ~ 0 by 0.3 s, successful ones stay near -1.8. Training only.
 """
 import numpy as np
 
@@ -21,6 +26,9 @@ class CurriculumTorqueEnv(BasketballTorqueEnv):
     touch_time = 0.3
     touch_speed = 0.5
     touched = False
+    shoulder_penalty = 0.0
+    shoulder_limit = -1.0
+    shoulder_time = 0.5
 
     def reset(self, *, seed=None, options=None):
         obs, info = super().reset(seed=seed, options=options)
@@ -40,6 +48,11 @@ class CurriculumTorqueEnv(BasketballTorqueEnv):
             if horizontal >= self.touch_speed or float(velocity[2]) >= self.touch_speed:
                 self.touched = True
                 bonus = float(self.touch_bonus)
+        penalty = 0.
+        if self.shoulder_penalty > 0. and self.data.time <= self.shoulder_time + 1e-9:
+            excess = max(0., float(self.data.qpos[self.qadr[0]]) - self.shoulder_limit)
+            penalty = self.shoulder_penalty * excess * float(self.dt)
         info['hoop_scale'] = float(self.hoop_scale)
         info['touch_bonus'] = bonus
-        return obs, float(reward + bonus), terminated, truncated, info
+        info['shoulder_penalty'] = penalty
+        return obs, float(reward + bonus - penalty), terminated, truncated, info

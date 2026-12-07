@@ -46,8 +46,8 @@ for step in steps:
  result['checkpoints'][str(step)]={c:{'seeds':rs,'success_rate':stats([r['success_rate'] for r in rs]),
    'common_success':{m:stats([r['common_success'][m] for r in rs]) for m in metrics},
    'successful_episodes':{m:stats([r['successful_episodes'][m] for r in rs]) for m in metrics}} for c,rs in records.items()}
-(out/'summary.json').write_text(json.dumps(result,indent=2,allow_nan=False)+'\n')
-with (out/'summary.csv').open('w') as f:
+(out/'summary.json').write_text(json.dumps(result,indent=2,allow_nan=False)+'\n',encoding='utf-8')
+with (out/'summary.csv').open('w',encoding='utf-8',newline='') as f:
  w=csv.DictWriter(f,fieldnames=list(flat[0]),lineterminator='\n');w.writeheader();w.writerows(flat)
 fig,ax=plt.subplots(figsize=(9,5))
 colors=['#62748a','#227cc4','#dd8c21','#3b9f70']
@@ -74,5 +74,5 @@ def format_stat(z):return 'NA' if z['mean'] is None else f'{z["mean"]:.4f} ± {z
 for c in conditions:
  z=final[c]['common_success']; lines.append(f'| {c} | {z["elapsed_time_s"]["n_seeds"]} | '+ ' | '.join(format_stat(z[m]) for m in ['elapsed_time_s','normalized_effort','absolute_work_j'])+' |')
 lines+=['','공통 성공 목표 수: '+', '.join(f'seed{r["seed"]}: {r["common_success_count"]}/300' for r in final['none']['seeds'])+'.','', '비용 없음과 둘 다 조건의 쌍별 공통 성공 비교 및 각 조건의 전체·성공 에피소드 평균은 summary.json에 별도 저장했다. 실패/성공 대상 구성이 다르면 단순 평균 비용 차이를 효율 개선으로 해석하지 않는다.','', '## 보상·재현·한계','', '- 보상: 성공 +10, 실패 -5, 방출 후 거리 감소 ×0.4, 시간 벌점 0.1/s 유지. 토크 가중치 0 또는 0.5; 절대 기계적 일 가중치 0 또는 0.02/J. 설정을 결과에 맞춰 사후 변경하지 않았다.','- 제어 스텝 0.02s, 물리 스텝 0.002s, 최대2s. 재타격 허용 및 공 전체 림 하향 통과 성공 기준 유지.','- 가중치·optimizer·정규화의 warm start 없음. 100k/250k/500k/750k/최종 체크포인트를 각각 대응하는 정규화 파일과 로드했다. 마지막 성능만으로 비교하지 않으며 best checkpoint/seed 선택 없음.','- 동일 평가 목표를 고정 시점들에 재사용했으므로 학습 경과 진단용 고정 평가 세트다. 이후 튜닝한다면 독립 최종 테스트가 추가로 필요하다.','- 학습 seed는 3개뿐이며 일반적 통계 우월성을 주장하기 어렵다. 900개 에피소드를 독립 학습 반복으로 취급하지 않는다.','- 절대 기계적 일은 전기 소비 에너지가 아니다. 모든 비용은 에피소드 종료까지 적분한다.','', '[학습 곡선](learning-curve.png) · [집계 JSON](summary.json) · [집계 CSV](summary.csv) · [고정 프로토콜](protocol.json)']
-(out/'report.md').write_text('\n'.join(lines)+'\n')
+(out/'report.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
 print(json.dumps({c:final[c]['success_rate'] for c in conditions},indent=2))
